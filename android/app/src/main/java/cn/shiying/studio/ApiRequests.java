@@ -12,6 +12,7 @@ import java.util.concurrent.*;
 /** Native JSON requests also allow an explicitly chosen LAN HTTP service. */
 final class ApiRequests {
     private static final Set<String> PATHS=new HashSet<>(Arrays.asList("health","me","login","register","logout","parse","home","platform/douyin/status","platform/douyin/login","platform/douyin/disconnect"));
+    static { for(String platform:Arrays.asList("douyin","kuaishou","xiaohongshu"))for(String action:Arrays.asList("open","library","disconnect"))PATHS.add("platform/"+platform+"/"+action); }
     private final NativeDownloads.Events events;
     private final Set<String> platformHosts;
     private final ExecutorService workers=Executors.newFixedThreadPool(3);

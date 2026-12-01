@@ -1,9 +1,11 @@
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import path from 'node:path';
 import {build} from 'esbuild';
+import {collectLibrary} from './library.mjs';
 const destination=path.resolve('android/app/build/generated/webAssets/web');
 await mkdir(destination,{recursive:true});
-for(const filename of ['index.html','style.css','app.js','zip.js'])await copyFile(path.resolve('web',filename),path.join(destination,filename));
+await writeFile(path.join(destination,'library-reader.js'),'('+collectLibrary.toString()+')');
+for(const filename of ['index.html','style.css','app.js','zip.js','library.js','library.css'])await copyFile(path.resolve('web',filename),path.join(destination,filename));
 const config={apiBase:'https://shiying-api.castle9611-shiying.workers.dev',persistSession:true};
 await writeFile(path.join(destination,'config.js'),'window.APP_CONFIG = '+JSON.stringify(config)+';\n');
 let html=await readFile(path.join(destination,'index.html'),'utf8');

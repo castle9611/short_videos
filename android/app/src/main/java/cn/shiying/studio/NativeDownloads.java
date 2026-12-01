@@ -86,7 +86,7 @@ final class NativeDownloads {
                     File file=new File(cache,index+".media");
                     try{
                         job.check();JSONObject item=job.items.getJSONObject(index);job.media.fetch(item.getString("url"),item.getString("id"),job.token,file);
-                        if(!job.zip){save(job,file,item.getString("name"),mime(item.getString("name")));job.saved.incrementAndGet();file.delete();}
+                        if(!job.zip){save(job,file,item.getString("name"),mime(item.getString("name")));job.saved.incrementAndGet();events.send("onFileSaved",job.id,item.getString("id"));file.delete();}
                         return new Result(index,file,null);
                     }catch(Exception error){file.delete();return new Result(index,null,error.getMessage()==null?"下载失败":error.getMessage());}
                 });
@@ -110,7 +110,7 @@ final class NativeDownloads {
                 }
                 if(files==0)throw new IOException(failed.isEmpty()?"没有可下载的文件":failed.get(0));
                 String date=new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date());
-                save(job,archive,"拾影素材_"+date+".zip","application/zip");job.saved.set(files);
+                save(job,archive,"拾影素材_"+date+".zip","application/zip");job.saved.set(files);for(Result result:results)if(result.error==null)events.send("onFileSaved",job.id,job.items.getJSONObject(result.index).getString("id"));
             }
             job.check();if(job.saved.get()==0)throw new IOException(failed.isEmpty()?"没有可下载的文件":failed.get(0));
             message="已保存 "+job.saved.get()+" 个文件"+(failed.isEmpty()?"":"；"+failed.size()+" 个失败"+(job.zip?"，详情见 ZIP 内清单":"，请稍后重试"));success=true;

@@ -30,5 +30,5 @@ if (!$url && isset($_GET['url'])) {
     $url = $_GET['url'];
 }
 
-$parser = new DouyinParser();
+$parser = new DouyinParser($_GET['prefer_original'] ?? true);
 echo $parser->parse($url);

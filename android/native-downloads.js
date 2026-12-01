@@ -79,8 +79,15 @@
       throw new Error('平台跳转次数过多');
     },
     async request(path,body,token,signal){
+      const library=path.match(/^platform\/(douyin|kuaishou|xiaohongshu)\/(open|library|disconnect)$/);
+      if(library&&window.ShiyingAndroid.libraryRequest){
+        const id='library_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+        const abort=()=>{window.ShiyingAndroid.cancelRequest(id);waiting.get(id)?.reject(new DOMException('请求已取消','AbortError'));};
+        try{if(signal.aborted)throw new DOMException('请求已取消','AbortError');signal.addEventListener('abort',abort,{once:true});return await new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject});const error=window.ShiyingAndroid.libraryRequest(id,library[1],body?.list||'likes',library[2]);if(error)reject(new Error(error));});}
+        finally{waiting.delete(id);signal.removeEventListener('abort',abort);}
+      }
       if(window.APP_CONFIG?.deviceMode){
-        if(path==='health')return Response.json({status:'ok',parser:true,auth:'none',features:{home:false}});
+        if(path==='health')return Response.json({status:'ok',parser:true,auth:'none',features:{home:false,library:!!window.ShiyingAndroid.libraryRequest}});
         if(path==='parse'){const result=await window.ShiyingDeviceParser.parse(body?.url,this.platformFetch,signal);return Response.json(result,{status:result.code>=500?502:200});}
         return Response.json({msg:'手机本地模式无需账号，仅支持单条作品解析'},{status:400});
       }
@@ -90,13 +97,14 @@
       finally{waiting.delete(id);signal.removeEventListener('abort',abort);}
     },
     onProgress(id,message){waiting.get(id)?.progress?.(message);},
+    onFileSaved(id,fileId){waiting.get(id)?.saved?.(fileId);},
     async download(items,zip,token,signal){
       await this.beginBatch(signal);
       const id='download_'+Date.now()+'_'+Math.random().toString(36).slice(2);
       const abort=()=>{window.ShiyingAndroid.cancelDownload(id);waiting.get(id)?.reject(new Error('已取消保存'));};
       try{
         if(signal?.aborted)throw new Error('已取消保存');signal?.addEventListener('abort',abort,{once:true});
-        return await new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject,progress:message=>{document.getElementById('download-label').textContent=message;}});const error=window.ShiyingAndroid.downloadBatch(id,JSON.stringify(items.map(({id,name,url})=>({id,name,url}))),zip,token);if(error)reject(new Error(error));});
+        return await new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject,saved:fileId=>document.dispatchEvent(new CustomEvent('shiying:file-saved',{detail:{id:fileId}})),progress:message=>{document.getElementById('download-label').textContent=message;}});const error=window.ShiyingAndroid.downloadBatch(id,JSON.stringify(items.map(({id,name,url})=>({id,name,url}))),zip,token);if(error)reject(new Error(error));});
       }finally{waiting.delete(id);signal?.removeEventListener('abort',abort);}
     },
     async beginBatch(signal){

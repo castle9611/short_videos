@@ -41,7 +41,9 @@ public final class MainActivity extends Activity {
     private static final String API = "https://shiying-api.castle9611-shiying.workers.dev";
     private static final int SAVE_REQUEST = 41;
     private static final int FOLDER_REQUEST = 42;
-    private static final Set<String> FILES = new HashSet<>(Arrays.asList("index.html","app.js","config.js","style.css","zip.js","native-downloads.js","device-parser.js","native-ui.js","mobile.css"));
+    private static final int LIBRARY_REQUEST = 43;
+    private String libraryRequestId;
+    private static final Set<String> FILES = new HashSet<>(Arrays.asList("index.html","app.js","config.js","style.css","zip.js","native-downloads.js","device-parser.js","native-ui.js","mobile.css","library.js","library.css"));
     private WebView web;
     private FrameLayout root;
     private View fullScreen;
@@ -105,7 +107,7 @@ public final class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)dispatchOpen();}
     private void dispatchOpen(){if(!pendingOpen||!pageReady||web==null||!hasWindowFocus())return;pendingOpen=false;web.evaluateJavascript("window.ShiyingDownloads&&window.ShiyingDownloads.onAppOpen()",null);}
     @Override public void startActivityForResult(Intent intent,int request){
-        if(request==SAVE_REQUEST||request==FOLDER_REQUEST){internalPicker=true;pendingOpen=false;}
+        if(request==SAVE_REQUEST||request==FOLDER_REQUEST||request==LIBRARY_REQUEST){internalPicker=true;pendingOpen=false;}
         try{super.startActivityForResult(intent,request);}catch(RuntimeException error){internalPicker=false;throw error;}
     }
     private WebResourceResponse missing(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",new HashMap<>(),new ByteArrayInputStream("Not found".getBytes(StandardCharsets.UTF_8)));}
@@ -118,11 +120,20 @@ public final class MainActivity extends Activity {
         });
     }
     @Override protected void onSaveInstanceState(Bundle state){web.saveState(state);super.onSaveInstanceState(state);}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);Uri uri=result==RESULT_OK&&data!=null?data.getData():null;if(request==SAVE_REQUEST)downloads.openTarget(uri);if(request==FOLDER_REQUEST)downloads.openFolder(uri,data==null?0:data.getFlags());}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);Uri uri=result==RESULT_OK&&data!=null?data.getData():null;if(request==SAVE_REQUEST)downloads.openTarget(uri);if(request==FOLDER_REQUEST)downloads.openFolder(uri,data==null?0:data.getFlags());if(request==LIBRARY_REQUEST){String id=libraryRequestId;libraryRequestId=null;if(id!=null){String payload=result==RESULT_OK&&data!=null?data.getStringExtra("result"):null;if(payload==null)notifyJs("onError",id,"已关闭平台窗口，未读取列表");else try{notifyJs("onResponse",id,new JSONObject().put("status",200).put("body",payload).toString());}catch(Exception error){notifyJs("onError",id,"列表结果无效，请重试");}}}}
     @Override protected void onDestroy(){apiRequests.close();nativeDownloads.cancel(null);downloads.close();if(web!=null){web.removeJavascriptInterface("ShiyingAndroid");web.destroy();}super.onDestroy();}
     private void notifyJs(String method,String id,String message){runOnUiThread(()->{if(!isFinishing())web.evaluateJavascript("window.ShiyingDownloads&&window.ShiyingDownloads."+method+"("+JSONObject.quote(id)+(message==null?"":","+JSONObject.quote(message))+")",null);});}
 
     public final class Downloads {
+        @JavascriptInterface public String libraryRequest(String id,String platform,String list,String action){
+            if(id==null||!id.matches("library_[a-zA-Z0-9_]+")||!PlatformLibraryActivity.validPlatform(platform)||!("likes".equals(list)||"collections".equals(list))||!("open".equals(action)||"library".equals(action)||"disconnect".equals(action)))return "列表请求无效";
+            runOnUiThread(()->{
+                if(libraryRequestId!=null){notifyJs("onError",id,"另一个平台窗口正在使用中");return;}
+                if("disconnect".equals(action)){PlatformLibraryActivity.disconnect(MainActivity.this,platform);try{notifyJs("onResponse",id,new JSONObject().put("status",200).put("body","{\"state\":\"disconnected\"}").toString());}catch(Exception ignored){}return;}
+                libraryRequestId=id;
+                try{startActivityForResult(new Intent(MainActivity.this,PlatformLibraryActivity.class).putExtra("platform",platform).putExtra("list",list),LIBRARY_REQUEST);}catch(Exception error){libraryRequestId=null;notifyJs("onError",id,"无法打开平台窗口，请重试");}
+            });return "";
+        }
         @JavascriptInterface public boolean keepHistoryEnabled(){return history.enabled();}
         @JavascriptInterface public void setKeepHistory(boolean enabled){history.enabled(enabled);}
         @JavascriptInterface public String downloadHistory(){return history.list();}
@@ -155,7 +166,7 @@ public final class MainActivity extends Activity {
             catch(Exception error){return error.getMessage();}
         }
         @JavascriptInterface public String apiRequest(String id,String path,String body,String token){return apiRequests.start(id,serverUrl(),path,body,token);}
-        @JavascriptInterface public void cancelRequest(String id){apiRequests.cancel(id);}
+        @JavascriptInterface public void cancelRequest(String id){apiRequests.cancel(id);runOnUiThread(()->{if(id!=null&&id.equals(libraryRequestId)){libraryRequestId=null;finishActivity(LIBRARY_REQUEST);}});}
         @JavascriptInterface public String platformRequest(String id,String url,String method,String headers){return apiRequests.platform(id,url,method,headers);}
         private String pendingId;
         private long expected,written;

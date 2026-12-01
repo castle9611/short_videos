@@ -29,7 +29,7 @@ const parse=()=>w.document.getElementById('parse-form').onsubmit(event);
   now+=120001;await parse();assert.equal(parses,2);
   await w.document.getElementById('download-individual').onclick();assert.equal(maxActive,3);assert.equal(active,0);
   assert.deepEqual(await Promise.all(saved.map(blob=>blob.text())),assets.map(a=>a.id));
-  fail=true;saved=[];await w.document.getElementById('download-selected').onclick();assert.equal(saved.length,1);assert.match(w.document.getElementById('status').textContent,/1 个失败/);
+    fail=true;saved=[];await w.document.getElementById('download-selected').onclick();assert.equal(saved.length,1);assert.match(w.document.getElementById('status').textContent,/1 个失败/);assert.equal(w.document.getElementById('download-errors').hidden,false);assert.match(w.document.querySelector('#download-errors li').textContent,/下载失败/);
   await parse();assert.equal(parses,3); // A failed asset invalidates cached CDN links.
   fail=false;cancel=true;saved=[];await w.document.getElementById('download-individual').onclick();await tick();assert.equal(active,0);assert.equal(saved.length,0);assert.equal(w.document.getElementById('download-progress').hidden,true);
   cancel=false;

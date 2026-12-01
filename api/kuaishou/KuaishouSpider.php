@@ -26,7 +26,8 @@ class KuaishouSpider
     public function analyze(string $url): array
     {
         // 1. 获取重定向后的URL
-        $redirectUrl = $this->getRedirectedUrl($url);
+        [, $knownId] = $this->extractContentIdAndType($url);
+        $redirectUrl = $knownId ? $url : $this->getRedirectedUrl($url);
         if (empty($redirectUrl)) {
             return ['code' => 400, 'msg' => '无法获取有效链接'];
         }

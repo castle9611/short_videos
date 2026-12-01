@@ -6,15 +6,17 @@
     "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
     "db:local": "wrangler d1 execute shiying-users --local --file cloudflare/schema.sql",
     "test:php": "python tests/run_local.py php",
+    "test:pc": "node tests/php-server.test.mjs && node tests/douyin-requests.test.cjs && python tests/run_local.py cgi",
     "test:worker": "python tests/run_local.py worker",
     "test:zip": "node tests/zip.test.cjs",
     "test:frontend": "node tests/frontend.test.cjs && node tests/session.test.cjs && node tests/performance.test.cjs && node tests/backend.test.cjs",
     "test:login": "node tests/login-helper.test.mjs",
+    "test:library": "node tests/library.test.mjs && node tests/selection.test.cjs",
     "test:platforms": "node tests/platforms.test.mjs && node tests/download-size.test.mjs",
     "build": "wrangler deploy --dry-run --outdir .runtime/worker-build",
     "deploy": "wrangler deploy",
     "android:bundle": "node scripts/bundle-android.mjs",
-    "test:android": "node scripts/bundle-android.mjs && node tests/android-downloads.test.cjs && node tests/native-transfer.test.mjs && node tests/device-parser.test.mjs && node tests/device-mode.test.cjs && node tests/native-ui.test.cjs && node tests/clipboard.test.cjs"
+    "test:android": "node scripts/bundle-android.mjs && node tests/android-downloads.test.cjs && node tests/native-transfer.test.mjs && node tests/device-parser.test.mjs && node tests/device-mode.test.cjs && node tests/native-ui.test.cjs && node tests/clipboard.test.cjs && node tests/android-library.test.cjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

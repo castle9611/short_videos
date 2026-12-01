@@ -39,7 +39,7 @@ vm.runInContext(fs.readFileSync('android/native-downloads.js','utf8'),context);
   await assert.rejects(()=>context.window.ShiyingDownloads.beginBatch(),/已取消保存/);
   mode='error';await assert.rejects(()=>context.window.ShiyingDownloads.save(new Blob(['test']),'test.txt'),/空间不足/);
   mode='abort';controller=new AbortController();await assert.rejects(()=>context.window.ShiyingDownloads.save(new Blob([bytes]),'test.zip',controller.signal),/已取消保存/);assert.ok(aborted>=3);assert.equal(finished,1);
-  const assets='android/app/build/generated/webAssets/web';const names=fs.readdirSync(assets).sort();assert.deepEqual(names,['app.js','config.js','device-parser.js','index.html','media-hosts.json','mobile.css','native-downloads.js','native-ui.js','parser-hosts.json','style.css','zip.js']);
+  const assets='android/app/build/generated/webAssets/web';const names=fs.readdirSync(assets).sort();assert.deepEqual(names,['app.js','config.js','device-parser.js','index.html','library-reader.js','library.css','library.js','media-hosts.json','mobile.css','native-downloads.js','native-ui.js','parser-hosts.json','style.css','zip.js']);
   assert.equal(fs.readFileSync(assets+'/media-hosts.json','utf8'),fs.readFileSync('config/media-hosts.json','utf8'));
   const config=fs.readFileSync(assets+'/config.js','utf8');assert.ok(config.includes('https://shiying-api.castle9611-shiying.workers.dev'));assert.ok(config.includes('persistSession'));
   console.log('PASS: download folder settings, selection cancellation/busy handling, chunk integrity, save errors, abort handling and frontend-only assets');

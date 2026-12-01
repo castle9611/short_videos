@@ -25,6 +25,11 @@ with tempfile.TemporaryDirectory(prefix='qa-', dir=ROOT / '.runtime',ignore_clea
         php = ROOT / '.runtime/php/php.exe'
         command = [str(php), '-c', str(ROOT / '.runtime/php/php.ini')] if php.exists() else [shutil.which('php') or 'php']
         command += ['-S', f'127.0.0.1:{port}', 'server/router.php']
+    elif runtime == 'cgi':
+        node = ROOT / '.runtime/node/node.exe'
+        php = ROOT / '.runtime/php/php-cgi.exe'
+        env.update(PHP_CGI_BIN=str(php), PHP_CGI_INI=str(ROOT / '.runtime/php/php.ini'), APP_PORT=str(port), APP_LISTEN_ADDRESS='127.0.0.1')
+        command = [str(node) if node.exists() else 'node', 'scripts/php-server.mjs']
     elif runtime == 'worker':
         wrangler = ROOT / 'node_modules/wrangler/bin/wrangler.js'
         if not wrangler.exists():
@@ -33,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='qa-', dir=ROOT / '.runtime',ignore_clea
         subprocess.run(cli + ['d1', 'execute', 'shiying-users', '--local', '--persist-to', str(state), '--file', 'cloudflare/schema.sql'], cwd=ROOT, env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         command = cli + ['dev', '--ip', '127.0.0.1', '--port', str(port), '--persist-to', str(state)]
     else:
-        raise SystemExit('Expected php or worker')
+        raise SystemExit('Expected php, cgi or worker')
     with (state / 'server.log').open('w+', encoding='utf-8') as log:
         process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:

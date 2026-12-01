@@ -1,0 +1,24 @@
+const {JSDOM}=require('jsdom'),fs=require('node:fs'),assert=require('node:assert/strict');
+const dom=new JSDOM(fs.readFileSync('web/index.html','utf8'),{url:'http://127.0.0.1:8080',runScripts:'outside-only'}),w=dom.window;
+Object.assign(w,{TextEncoder,Blob,AbortController,AbortSignal,matchMedia:()=>({matches:true})});w.HTMLElement.prototype.scrollIntoView=()=>{};
+w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+w.sessionStorage.setItem('shiying-token','test');w.fetch=async url=>Response.json(url.endsWith('health')?{features:{library:true}}:{});
+w.eval(['web/app.js','web/library.js'].map(file=>fs.readFileSync(file,'utf8')).join('\n'));
+const assets=Array.from({length:5},(_,i)=>({id:String(i+1).padStart(32,'0'),name:`image-${i}.jpg`,url:`https://example.com/${i}.jpg`,kind:'image'}));
+(async()=>{try{
+ await new Promise(resolve=>setImmediate(resolve));
+ w.renderResults([{title:'测试图集',type:'image',downloads:assets}],false);
+ const $=id=>w.document.getElementById(id),checked=()=>w.document.querySelectorAll('[data-file-id]:checked').length;
+ $('select-none').click();const cards=[...w.document.querySelectorAll('.media-card')];
+ cards[0].querySelector('.image-open').click();assert.equal(checked(),1);assert.ok(cards[0].classList.contains('is-selected'));assert.equal($('image-preview').open,false);
+ cards[3].querySelector('.image-open').dispatchEvent(new w.MouseEvent('click',{bubbles:true,shiftKey:true}));assert.equal(checked(),4);
+ cards[0].querySelector('.media-preview-button').click();assert.equal($('image-preview').open,true);assert.equal(checked(),4);$('image-preview').close();
+ $('result-invert').click();assert.equal(checked(),1);assert.equal(cards[4].querySelector('input').checked,true);
+ cards[1].hidden=true;cards[3].hidden=true;$('select-none').click();$('select-all').click();assert.equal(checked(),3);
+ $('selection-clear').click();assert.equal(checked(),0);assert.equal($('selection-save').disabled,true);
+ $('result-tap-select').click();cards[0].querySelector('.image-open').click();assert.equal($('image-preview').open,true);assert.equal(checked(),0);
+ assert.ok($('selection-count').textContent.includes('0'));
+ w.renderResults([{title:'整条作品',type:'image',cover:'https://example.com/cover.jpg',downloads:assets}],true);
+ const cover=w.document.querySelector('.work-card>.work-cover');cover.click();assert.equal(checked(),0);cover.click();assert.equal(checked(),5);
+ console.log('PASS: cover selection, Shift range, separate preview, filtered select-all, invert, bottom dock and whole-work selection');
+}finally{w.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

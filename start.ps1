@@ -1,4 +1,4 @@
-param([ValidateRange(1,65535)][int]$Port = 8080,[string]$ListenAddress = '0.0.0.0',[switch]$EnableHomeLogin)
+param([ValidateRange(1,65535)][int]$Port = 8080,[string]$ListenAddress = '0.0.0.0',[switch]$EnableHomeLogin,[switch]$DisablePlatformLogin)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $phpBin = Join-Path $PSScriptRoot '.runtime/php/php.exe'
@@ -19,9 +19,16 @@ Write-Host "Shiying: http://127.0.0.1:$Port (Ctrl+C to stop)"
 if ($ListenAddress -eq '0.0.0.0') {
     Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -ne '127.0.0.1' -and $_.IPAddress -notlike '169.254.*' -and $_.AddressState -eq 'Preferred' } | ForEach-Object { Write-Host "LAN: http://$($_.IPAddress):$Port" }
 }
-if (!$EnableHomeLogin) { & $phpBin @phpArgs -S "${ListenAddress}:$Port" server/router.php; exit $LASTEXITCODE }
+$nodeCommand = Get-Command node -ErrorAction SilentlyContinue
+$nodeBin = if ($nodeCommand) { $nodeCommand.Source } else { Join-Path $PSScriptRoot '.runtime/node/node.exe' }
+if (!(Test-Path -LiteralPath $nodeBin)) { throw 'Install Node.js 22 or newer, then run start.ps1 again.' }
+$env:PHP_CGI_BIN = Join-Path (Split-Path -Parent $phpBin) 'php-cgi.exe'
+if (!(Test-Path -LiteralPath $env:PHP_CGI_BIN)) { throw 'php-cgi.exe is required next to php.exe.' }
+$env:PHP_CGI_INI = if (Test-Path $phpIni) { $phpIni } else { '' }
+$env:APP_PORT = [string]$Port
+$env:APP_LISTEN_ADDRESS = $ListenAddress
+if ($DisablePlatformLogin) { & $nodeBin scripts/php-server.mjs; exit $LASTEXITCODE }
 $env:ENABLE_HOME = '1'
-$nodeBin = (Get-Command node -ErrorAction Stop).Source
 if (!(Test-Path (Join-Path $PSScriptRoot 'node_modules/playwright-core'))) { throw 'Run npm ci first to install the Douyin login helper.' }
 $secretBytes = New-Object byte[] 32
 $randomGenerator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -34,7 +41,7 @@ $listener.Start()
 $env:PLATFORM_HELPER_PORT = [string]$listener.LocalEndpoint.Port
 $listener.Stop()
 $helper = Start-Process -FilePath $nodeBin -ArgumentList @('scripts/douyin-login.mjs') -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $PSScriptRoot '.runtime/login-helper.log') -RedirectStandardError (Join-Path $PSScriptRoot '.runtime/login-helper-error.log')
-try { & $phpBin @phpArgs -S "${ListenAddress}:$Port" server/router.php }
+try { & $nodeBin scripts/php-server.mjs }
 finally {
     try { Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$env:PLATFORM_HELPER_PORT/shutdown" -Headers @{'X-Helper-Secret'=$env:PLATFORM_HELPER_SECRET} -Body '{}' -ContentType 'application/json' | Out-Null } catch { if (!$helper.HasExited) { Stop-Process -Id $helper.Id -ErrorAction SilentlyContinue } }
     Remove-Item Env:PLATFORM_HELPER_SECRET -ErrorAction SilentlyContinue

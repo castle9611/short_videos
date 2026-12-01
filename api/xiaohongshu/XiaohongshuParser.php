@@ -83,35 +83,6 @@ class XiaohongshuParser
      */
     private function getRealUrl($url)
     {
-        // 方案一：优先使用 get_headers，因为它能处理某些 cURL 无法处理的 302 跳转
-        // 设置 User-Agent 模拟浏览器
-        stream_context_set_default([
-            'http' => [
-                'method' => 'GET',
-                'header' => "User-Agent: " . $this->userAgent
-            ]
-        ]);
-
-        // 抑制错误输出，防止域名无法解析时报错
-        $headers = @get_headers($url, 1);
-
-        if (isset($headers['Location'])) {
-            $location = $headers['Location'];
-            // 如果是数组（多次跳转），通常第一个就是目标链接，后续可能是跳转到登录页
-            if (is_array($location)) {
-                // 优先寻找包含 item/note/explore 等 ID 特征的链接
-                foreach ($location as $loc) {
-                    if ($this->extractId($loc)) {
-                        return $loc;
-                    }
-                }
-                // 如果没找到特征链接，返回第一个
-                return $location[0];
-            }
-            return $location;
-        }
-
-        // 方案二：如果 get_headers 失败，尝试 cURL 作为备选
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_USERAGENT, $this->userAgent);
@@ -120,6 +91,8 @@ class XiaohongshuParser
         curl_setopt($ch, CURLOPT_HEADER, true);
         curl_setopt($ch, CURLOPT_NOBODY, true); // 只需要头信息
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
 

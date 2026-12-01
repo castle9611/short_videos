@@ -28,7 +28,7 @@ if (!str_starts_with($path, '/api/')) {
     if ($_SERVER['REQUEST_METHOD']!=='HEAD') readfile($real); exit;
 }
 set_exception_handler(function(Throwable $e): never {error_log((string)$e);reply(['msg'=>'服务暂时不可用，请稍后再试'],500);});
-if ($path === '/api/health') reply(['status'=>'ok','auth'=>'required','parser'=>extension_loaded('curl') && extension_loaded('pdo_sqlite'),'platforms'=>['douyin','kuaishou','xiaohongshu'],'features'=>['home'=>getenv('ENABLE_HOME')==='1']]);
+if ($path === '/api/health') reply(['status'=>'ok','auth'=>'required','parser'=>extension_loaded('curl') && extension_loaded('pdo_sqlite'),'platforms'=>['douyin','kuaishou','xiaohongshu'],'features'=>['fastParse'=>true,'home'=>getenv('ENABLE_HOME')==='1','library'=>(bool)getenv('PLATFORM_HELPER_SECRET')]]);
 if (!in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) reply(['msg'=>'请求方法不支持'],405);
 $dataDir=getenv('APP_DATA_DIR') ?: $root.'/var';
 if (!is_dir($dataDir)) mkdir($dataDir,0700,true);
@@ -88,6 +88,15 @@ if (in_array($path,['/api/platform/douyin/login','/api/platform/douyin/disconnec
     $action=$path==='/api/platform/douyin/login'?'start':'disconnect';$state=platformSession($action,(int)$user['id']);
     reply($state,($state['available'] ?? true)?200:503);
 }
+if (preg_match('~^/api/platform/(douyin|kuaishou|xiaohongshu)/(open|library|disconnect)$~',$path,$match)) {
+    if ($_SERVER['REQUEST_METHOD']!=='POST') reply(['msg'=>'POST required'],405);
+    rateLimit($db,'library',60);
+    $action=$match[2]==='open'?'start':$match[2];
+    if (isset($body['list']) && !is_string($body['list'])) reply(['msg'=>'列表类型必须是字符串'],400);
+    if ($action==='library' && !in_array($body['list'] ?? '',['likes','collections'],true)) reply(['msg'=>'Invalid list'],400);
+    $state=platformSession($action,(int)$user['id'],$match[1],$body['list'] ?? null);
+    reply($state,isset($state['items'])||!isset($state['msg'])||isset($state['state'])?200:503);
+}
 if ($path==='/api/download') {
     if ($_SERVER['REQUEST_METHOD']!=='POST') reply(['msg'=>'请使用 POST'],405);
     rateLimit($db,'download',120);set_time_limit(100);downloadMedia($db,(int)$user['id'],$body);
@@ -124,7 +133,8 @@ $platforms=[
 $script=null;foreach($platforms as $domain=>$entry) if ($host===$domain||str_ends_with($host,'.'.$domain)) {$script=$entry;break;}
 if (!$script) reply(['msg'=>'暂不支持该平台，请使用下方列出的平台链接'],400);
 // Dispatch locally, avoiding the upstream aggregator's HTTP self-request/deadlock.
-$_GET=['url'=>$url];$_POST=['url'=>$url];$_SERVER['REQUEST_METHOD']='GET';$_SERVER['REQUEST_URI']='/api/'.$script.'?url='.rawurlencode($url);
+if (isset($body['preferOriginal'])&&!is_bool($body['preferOriginal'])) reply(['msg'=>'解析线路参数无效'],400);
+$_GET=['url'=>$url,'prefer_original'=>$body['preferOriginal'] ?? false];$_POST=['url'=>$url];$_SERVER['REQUEST_METHOD']='GET';$_SERVER['REQUEST_URI']='/api/'.$script.'?url='.rawurlencode($url);
 set_time_limit(60);ini_set('default_socket_timeout','30');chdir($root.'/api/'.dirname($script));
 // Parsers emit a wildcard CORS header; restore the configured origin before output.
 header_register_callback(function() use ($origin) {header_remove('Access-Control-Allow-Origin'); if ($origin) header('Access-Control-Allow-Origin: '.$origin);header('Cache-Control: no-store');});

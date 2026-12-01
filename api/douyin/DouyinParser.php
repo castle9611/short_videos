@@ -12,6 +12,7 @@
 
 class DouyinParser
 {
+    public function __construct(private bool $preferOriginal=true) {}
     /** 详情接口：免 Cookie、免签名，视频返回 play_addr.uri + bit_rate，图集返回 images[].url_list，实况另含 images[].video */
     private const DETAIL_ENDPOINT = 'https://api.amemv.com/aweme/v1/aweme/detail/';
 
@@ -121,26 +122,10 @@ class DouyinParser
     }
 
     /**
-     * 跟随重定向获取真实链接（get_headers 优先，cURL 兜底）
+     * 用有界 HEAD 跟随短链，避免先读取整页再重复请求。
      */
     private function resolveRedirect($url)
     {
-        stream_context_set_default([
-            'http' => ['method' => 'GET', 'header' => 'User-Agent: ' . self::DESKTOP_UA],
-        ]);
-
-        $headers = @get_headers($url, 1);
-        if (isset($headers['Location'])) {
-            $locations = is_array($headers['Location']) ? $headers['Location'] : [$headers['Location']];
-            foreach ($locations as $location) {
-                if ($this->extractAwemeId((string)$location)) {
-                    return $location;
-                }
-            }
-            return $locations[0];
-        }
-
-        // 兜底：cURL 跟随重定向取最终地址
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_USERAGENT => self::DESKTOP_UA,
@@ -148,6 +133,8 @@ class DouyinParser
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_HEADER => true,
             CURLOPT_NOBODY => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_TIMEOUT => 10,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => false,
@@ -292,7 +279,7 @@ class DouyinParser
             }
 
             // 多视频 vid 全部转 302 后的原画直链，拿不到的回退原地址
-            $vidMap = $this->resolveVidBatch(array_column($liveCandidates, 'vid'));
+            $vidMap = $this->preferOriginal ? $this->resolveVidBatch(array_column($liveCandidates, 'vid')) : [];
             foreach ($liveCandidates as $item) {
                 $resolved = $item['vid'] !== null && array_key_exists($item['vid'], $vidMap) ? $vidMap[$item['vid']] : null;
                 $result['live_photo'][] = [
@@ -315,7 +302,7 @@ class DouyinParser
             }
 
             // 原画优先：拿 vid 302 后的原画直链作为主地址；失败则回退原来的 main
-            $resolvedOriginal = $this->resolveOriginalVideoUrl($playUri);
+            $resolvedOriginal = $this->preferOriginal ? $this->resolveOriginalVideoUrl($playUri) : null;
             if ($resolvedOriginal) {
                 if ($main && $main !== $resolvedOriginal) {
                     array_unshift($videoInfo['backup'], $main);
@@ -340,7 +327,7 @@ class DouyinParser
 
             $result['url'] = $main;
             if ($main) {
-                $result['size'] = $this->probeVideoSize($main);
+                $result['size'] = $this->preferOriginal ? $this->probeVideoSize($main) : 0;
                 $result['size_label'] = $this->formatSizeLabel($result['size']);
             }
             $result['video_backup'] = $backups;
@@ -682,7 +669,7 @@ class DouyinParser
     }
 
     /**
-     * 单次请求，仅跟踪 302 Location（最多 $max 跳），无重定向返回 null
+     * 只请求响应头，不在解析阶段下载 CDN 视频正文。
      */
     private function followLocation($url, $max = 3)
     {
@@ -694,6 +681,8 @@ class DouyinParser
             curl_setopt_array($ch, [
                 CURLOPT_USERAGENT => self::DESKTOP_UA,
                 CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_NOBODY => true,
+                CURLOPT_CONNECTTIMEOUT => 4,
                 CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_HEADER => true,
                 CURLOPT_TIMEOUT => 10,
