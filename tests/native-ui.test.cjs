@@ -2,9 +2,9 @@ const {JSDOM}=require('jsdom'),fs=require('node:fs'),assert=require('node:assert
 const dom=new JSDOM(fs.readFileSync('web/index.html','utf8'),{url:'https://appassets.androidplatform.net/assets/web/index.html',runScripts:'outside-only'}),w=dom.window;
 Object.assign(w,{TextEncoder,AbortController,AbortSignal,Blob,Response,DOMException,matchMedia:()=>({matches:true}),scrollTo(){}});
 w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.HTMLElement.prototype.scrollIntoView=()=>{};
-let keepHistory=true,cleared,opened;
+let keepHistory=true,cleared,opened,updateChecks=0;
 const history=[{uri:'content://test/first',name:'<img src=x onerror=alert(1)>.mp4',bytes:1048576,time:1700000000000,type:'video/mp4'}];
-w.ShiyingAndroid={serverUrl:()=> 'device',folderName:()=> '拾影素材',keepHistoryEnabled:()=>keepHistory,setKeepHistory:value=>{keepHistory=value;},downloadHistory:()=>JSON.stringify(history),clearHistory:value=>{cleared=value;},openHistory:uri=>{opened=uri;}};
+w.ShiyingAndroid={checkUpdates:()=>updateChecks++,serverUrl:()=> 'device',folderName:()=> '拾影素材',keepHistoryEnabled:()=>keepHistory,setKeepHistory:value=>{keepHistory=value;},downloadHistory:()=>JSON.stringify(history),clearHistory:value=>{cleared=value;},openHistory:uri=>{opened=uri;}};
 w.eval(fs.readFileSync('android/native-ui.js','utf8'));w.eval(fs.readFileSync('android/native-downloads.js','utf8'));w.eval(fs.readFileSync('web/app.js','utf8'));
 (async()=>{
   await new Promise(resolve=>setImmediate(resolve));
@@ -14,6 +14,7 @@ w.eval(fs.readFileSync('android/native-ui.js','utf8'));w.eval(fs.readFileSync('a
   assert.ok(w.document.querySelector('#app-page-settings .folder-settings'));assert.ok(w.document.querySelector('#app-page-settings .service-settings'));
   w.document.querySelector('.app-tab[data-page="materials"]').click();assert.deepEqual(visible(),['materials']);assert.equal(w.document.getElementById('app-materials-empty').hidden,false);
   w.document.querySelector('.app-tab[data-page="settings"]').click();assert.deepEqual(visible(),['settings']);assert.equal(w.ShiyingApp.back(),true);assert.deepEqual(visible(),['parse']);assert.equal(w.ShiyingApp.back(),false);
+  w.document.getElementById('check-updates').click();assert.equal(updateChecks,1);
   const toggle=w.document.getElementById('keep-history');assert.equal(toggle.checked,true);toggle.click();assert.equal(keepHistory,false);assert.equal(history.length,1);
   w.document.querySelector('.app-tab[data-page="history"]').click();assert.deepEqual(visible(),['history']);
   assert.equal(w.document.querySelector('.history-file img'),null);assert.equal(w.document.querySelector('.history-file strong').textContent,history[0].name);

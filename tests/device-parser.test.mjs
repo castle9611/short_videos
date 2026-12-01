@@ -11,9 +11,10 @@ const douyin=async(url,options={})=>{
   if(String(url).includes('aweme.snssdk.com'))return new Response(null,{status:302,headers:{Location:video}});
   return new Response(null,{headers:{'Content-Type':'video/mp4','Content-Length':'1000'}});
 };
-let result=await parse('https://www.douyin.com/video/'+id,douyin);
+let result=await parse('https://www.douyin.com/video/'+id,douyin,undefined,{preferOriginal:true});
 assert.equal(result.code,200);assert.equal(result.data.type,'video');assert.ok(result.data.downloads.some(file=>file.kind==='video'&&file.url.startsWith(video)));assert.equal(result.data.duration,7.77);
 assert.equal(result.data.quality,'original');
+calls.length=0;result=await parse('https://www.douyin.com/video/'+id,douyin);assert.equal(result.code,200);assert.equal(calls.length,1,'Fast mode must not resolve original media or probe file size');
 const high='https://v3-dy-o.zjcdn.com/1080.mp4';
 for(const unavailable of [()=>new Response(null,{status:503}),()=>{throw new Error('Offline');}]){
   const fallback=await parse('https://www.douyin.com/video/'+id,async(url)=>{

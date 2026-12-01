@@ -26,6 +26,7 @@
   for(const id of ['app-folder-settings','app-history-settings','app-startup-settings','app-service-settings']){const slot=make('div');slot.id=id;pages.settings.append(slot);}
   const account=make('section','settings-group app-account');account.append(make('h2','','账号'),$('account'));account.hidden=server==='device';pages.settings.append(account);
   const about=make('div','app-about');about.append(make('strong','','拾影 1.1.5'),make('p','','请尊重原创，仅保存已获授权的内容。'));pages.settings.append(about);
+  if(window.ShiyingAndroid.checkUpdates){const update=make('button','secondary','检查更新');update.type='button';update.id='check-updates';update.onclick=()=>window.ShiyingAndroid.checkUpdates();about.append(update);}
   oldHeader.hidden=true;document.querySelector('aside').hidden=true;$('platforms').hidden=true;main.querySelector('.bottom-note').hidden=true;
   main.insertBefore($('status'),pages.parse);
   const dock=make('nav','app-dock');dock.setAttribute('aria-label','主导航');const buttons={};let current='parse';

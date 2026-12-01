@@ -1,6 +1,6 @@
 import suffixes from '../config/media-hosts.json' with {type:'json'};
 export function mediaAllowed(value) {
-  try { const u=new URL(value); return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.port&&suffixes.some(d=>u.hostname===d||u.hostname.endsWith('.'+d)); } catch {return false;}
+  try { const u=new URL(value); const port=!u.port||(u.protocol==='https:'&&u.port==='58001'&&(u.hostname==='ydycdn.cn'||u.hostname.endsWith('.ydycdn.cn')));return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&port&&suffixes.some(d=>u.hostname===d||u.hostname.endsWith('.'+d)); } catch {return false;}
 }
 export function formatMedia(input) {
   const d={...input,title:input.title||input.desc||input.description||'未命名作品'};

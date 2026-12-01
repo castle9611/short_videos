@@ -23,6 +23,9 @@ jobs:
       - run: python tests/run_local.py php
       - run: php tests/kuaishou.test.php
       - run: php tests/douyin-quality.test.php
+      - run: php tests/media-policy.test.php
+      - run: node tests/douyin-requests.test.cjs
+      - run: npm run test:library
       - run: python tests/run_local.py worker
       - run: npm run test:zip
       - run: npm run test:frontend

@@ -13,7 +13,7 @@ public final class MediaTransferTest {
     static final AtomicBoolean cancelled=new AtomicBoolean();
     static final String ID="1234567890abcdef1234567890abcdef",TOKEN=ID+ID;
     static final long LARGE=101L*1024*1024+7;
-    static final Set<String> HOSTS=new HashSet<>(Arrays.asList("yximgs.com","kwaicdn.com"));
+    static final Set<String> HOSTS=new HashSet<>(Arrays.asList("yximgs.com","kwaicdn.com","ydycdn.cn"));
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static boolean proxy(URL url){return url.getPath().equals("/api/download");}
     static class Fake extends HttpURLConnection {
@@ -40,6 +40,9 @@ public final class MediaTransferTest {
         URL.setURLStreamHandlerFactory(protocol->new URLStreamHandler(){protected URLConnection openConnection(URL url){return new Fake(url);}});
         for(String url:Arrays.asList("http://v.a.yximgs.com/v","https://user:pass@v.a.yximgs.com/v","https://v.a.yximgs.com.evil.test/v","https://127.0.0.1/v","https://v.a.yximgs.com:443/v"))check(!MediaTransfer.allowed(url,HOSTS),"Untrusted URL accepted: "+url);
         check(MediaTransfer.allowed("https://v.a.yximgs.com/v",HOSTS),"CDN subdomain rejected");
+        check(MediaTransfer.allowed("https://249dc788.ydycdn.cn:58001/v",HOSTS),"Douyin cold CDN port rejected");
+        check(!MediaTransfer.allowed("https://v.a.yximgs.com:58001/v",HOSTS),"Non-CDN custom port accepted");
+        check(!MediaTransfer.allowed("https://249dc788.ydycdn.cn:58002/v",HOSTS),"Unapproved CDN port accepted");
         for(String address:Arrays.asList(Backend.DEVICE,Backend.CLOUD,"http://192.168.21.3:8080","http://10.1.2.3:8080","http://172.16.0.1:80","http://172.31.255.254"))check(Backend.normalize(address).equals(address),"Valid backend rejected");
         for(String address:Arrays.asList("http://127.0.0.1:8080","http://169.254.169.254","http://8.8.8.8","http://172.32.0.1","http://192.168.999.1","http://localhost","http://192.168.1.2:0","http://192.168.1.2:65536","http://u:p@192.168.1.2","http://192.168.1.2/path","http://192.168.1.2?q=1","http://192.168.1.2#fragment","https://evil.test")){
             boolean rejected=false;try{Backend.normalize(address);}catch(IllegalArgumentException expected){rejected=true;}check(rejected,"Invalid backend accepted: "+address);

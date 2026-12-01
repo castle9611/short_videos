@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
     private DownloadHistory history;
     private volatile boolean historyClearing;
     private ApiRequests apiRequests;
+    private final AppUpdates appUpdates=new AppUpdates();
     private long lastBack;
     private boolean pageReady,pendingOpen=true,internalPicker;
 
@@ -125,6 +126,7 @@ public final class MainActivity extends Activity {
     private void notifyJs(String method,String id,String message){runOnUiThread(()->{if(!isFinishing())web.evaluateJavascript("window.ShiyingDownloads&&window.ShiyingDownloads."+method+"("+JSONObject.quote(id)+(message==null?"":","+JSONObject.quote(message))+")",null);});}
 
     public final class Downloads {
+        @JavascriptInterface public void checkUpdates(){runOnUiThread(()->appUpdates.check(MainActivity.this));}
         @JavascriptInterface public String libraryRequest(String id,String platform,String list,String action){
             if(id==null||!id.matches("library_[a-zA-Z0-9_]+")||!PlatformLibraryActivity.validPlatform(platform)||!("likes".equals(list)||"collections".equals(list))||!("open".equals(action)||"library".equals(action)||"disconnect".equals(action)))return "列表请求无效";
             runOnUiThread(()->{

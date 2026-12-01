@@ -11,7 +11,7 @@ export function shareUrl(text){
   return null;
 }
 
-export async function parse(text,fetcher,signal){
+export async function parse(text,fetcher,signal,options={}){
   if(typeof text!=='string'||new TextEncoder().encode(text).length>12000)return {code:400,msg:'请粘贴有效的分享链接',data:[]};
   const shared=shareUrl(text);if(!shared)return {code:400,msg:'请粘贴抖音、快手或小红书的分享链接',data:[]};
   const url=new URL(shared);
@@ -29,7 +29,7 @@ export async function parse(text,fetcher,signal){
   };
   let result;
   if(['douyin.com','iesdouyin.com'].some(d=>url.hostname===d||url.hostname.endsWith('.'+d))){
-    const response=await createParser(network).fetch(new Request('https://parser.internal/?url='+encodeURIComponent(url.href)));result=await response.json();
+    const response=await createParser(network,{preferOriginal:options.preferOriginal??false}).fetch(new Request('https://parser.internal/?url='+encodeURIComponent(url.href)));result=await response.json();
   }else if(['kuaishou.com','gifshow.com','chenzhongtech.com'].some(d=>url.hostname===d||url.hostname.endsWith('.'+d)))result=await parsePlatform(url.href,'kuaishou',network);
   else if(['xiaohongshu.com','rednote.com','xhslink.com','xhslink.cn','xhs.com'].some(d=>url.hostname===d||url.hostname.endsWith('.'+d)))result=await parsePlatform(url.href,'xiaohongshu',network);
   else return {code:400,msg:'请使用抖音、快手或小红书的分享链接',data:[]};

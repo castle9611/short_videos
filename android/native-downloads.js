@@ -87,8 +87,8 @@
         finally{waiting.delete(id);signal.removeEventListener('abort',abort);}
       }
       if(window.APP_CONFIG?.deviceMode){
-        if(path==='health')return Response.json({status:'ok',parser:true,auth:'none',features:{home:false,library:!!window.ShiyingAndroid.libraryRequest}});
-        if(path==='parse'){const result=await window.ShiyingDeviceParser.parse(body?.url,this.platformFetch,signal);return Response.json(result,{status:result.code>=500?502:200});}
+        if(path==='health')return Response.json({status:'ok',parser:true,auth:'none',features:{home:false,fastParse:true,library:!!window.ShiyingAndroid.libraryRequest}});
+        if(path==='parse'){const result=await window.ShiyingDeviceParser.parse(body?.url,this.platformFetch,signal,{preferOriginal:!!body?.preferOriginal});return Response.json(result,{status:result.code>=500?502:200});}
         return Response.json({msg:'手机本地模式无需账号，仅支持单条作品解析'},{status:400});
       }
       const id='api_'+Date.now()+'_'+Math.random().toString(36).slice(2);

@@ -15,7 +15,8 @@ final class MediaTransfer {
     private final Set<HttpURLConnection> connections=ConcurrentHashMap.newKeySet();
     MediaTransfer(Set<String> hosts,BooleanSupplier cancelled,String server){this.hosts=hosts;this.cancelled=cancelled;String base=Backend.normalize(server);this.api=Backend.DEVICE.equals(base)?null:base+"/api/download";}
     static boolean allowed(String value,Set<String> hosts){
-        try{URI uri=new URI(value);String host=uri.getHost();if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getRawUserInfo()!=null||uri.getPort()!=-1||host==null)return false;
+        try{URI uri=new URI(value);String host=uri.getHost();if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getRawUserInfo()!=null||host==null)return false;
+            if(uri.getPort()!=-1&&!(uri.getPort()==58001&&(host.equalsIgnoreCase("ydycdn.cn")||host.toLowerCase(Locale.ROOT).endsWith(".ydycdn.cn"))))return false;
             host=host.toLowerCase(Locale.ROOT);for(String suffix:hosts)if(host.equals(suffix)||host.endsWith("."+suffix))return true;
         }catch(Exception ignored){}return false;
     }

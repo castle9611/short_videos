@@ -6,7 +6,7 @@
  *@Api: api.bugpk.com
  *@tip: 抖音解析cloudflare workers版
  */
-export function createParser(fetcher = fetch) {
+export function createParser(fetcher = fetch, {preferOriginal = true} = {}) {
 const DEFAULT_UA =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36";
 
@@ -494,7 +494,7 @@ async function buildLegacyFormatData(detail, fallbackVideoId) {
         }
 
         // 多视频 vid 全部转 302 后的原画直链，拿不到的回退原地址
-        const vidMap = await resolveVidBatch(liveCandidates.map((item) => item.vid));
+        const vidMap = preferOriginal ? await resolveVidBatch(liveCandidates.map((item) => item.vid)) : new Map();
         for (const item of liveCandidates) {
             const resolved = item.vid ? vidMap.get(item.vid) : null;
             result.live_photo.push({image: item.image, video: ensureVideoMimeType(resolved || item.fallbackUrl)});
@@ -514,7 +514,7 @@ async function buildLegacyFormatData(detail, fallbackVideoId) {
         }
 
         // 原画优先：拿 vid 302 后的原画直链作为主地址；失败则回退原来的 main
-        const resolvedOriginal = await resolveOriginalVideoUrl(playUri);
+        const resolvedOriginal = preferOriginal ? await resolveOriginalVideoUrl(playUri) : null;
         if (resolvedOriginal) {
             if (main && main !== resolvedOriginal) {
                 videoInfo.backup.unshift(main);
@@ -531,7 +531,7 @@ async function buildLegacyFormatData(detail, fallbackVideoId) {
 
         if (main) {
             result.url = main;
-            result.size = await probeVideoSize(main);
+            result.size = preferOriginal ? await probeVideoSize(main) : 0;
             result.size_label = formatSizeLabel(result.size);
         }
 

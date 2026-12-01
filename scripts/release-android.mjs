@@ -1,0 +1,23 @@
+import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+const gradle=await readFile('android/app/build.gradle','utf8');
+const versionName=gradle.match(/versionName '([^']+)'/)[1],versionCode=Number(gradle.match(/versionCode (\d+)/)[1]);
+const tag=process.env.RELEASE_TAG||`v${versionName}-build${versionCode}`;
+if(tag!==`v${versionName}-build${versionCode}`)throw new Error('Release tag must match the APK version and build number');
+const variant=process.env.APK_VARIANT||'';
+if(!['','local'].includes(variant))throw new Error('Unknown signing variant');
+const certificate=process.env.APK_SIGNING_CERT_SHA256||'';
+if(!/^[a-f0-9]{64}$/i.test(certificate))throw new Error('Verified APK signing certificate digest is required');
+const folder='artifacts/release',name=`Shiying-${versionName}${variant?'-'+variant:''}.apk`;
+await mkdir(folder,{recursive:true});
+await copyFile('android/app/build/outputs/apk/release/app-release.apk',path.join(folder,name));
+const apk=await readFile(path.join(folder,name)),sha256=createHash('sha256').update(apk).digest('hex');
+const current={versionName,versionCode,tag,apkUrl:`https://github.com/castle9611/short_videos/releases/download/${tag}/${name}`,sha256,bytes:apk.length,signingCertificateSha256:certificate.toLowerCase()};
+let manifest={...current,variants:[]};
+if(variant){try{const previous=JSON.parse(await readFile(path.join(folder,'update.json'),'utf8'));if(previous.tag===tag)manifest=previous;}catch{}}
+manifest.variants=[...(manifest.variants||[]).filter(item=>item.signingCertificateSha256!==current.signingCertificateSha256),current];
+await writeFile(path.join(folder,'update.json'),JSON.stringify(manifest,null,2)+'\n');
+await writeFile(path.join(folder,'SHA256SUMS.txt'),manifest.variants.map(item=>`${item.sha256}  ${new URL(item.apkUrl).pathname.split('/').pop()}\n`).join(''));
+await writeFile(path.join(folder,'release-notes.md'),`拾影 ${versionName} · 构建 ${versionCode}\n\n- 同步手机本机喜欢/收藏管理、预览、点选、批量下载与失败重试。\n- 默认高清快速线路，保留原画选项；三路批量解析并复用近期结果。\n- 修复抖音 CDN 跳转及冷存储 HTTPS 端口下载；保留动态照片合成功能。\n- 设置新增“检查更新”，通过 GitHub Releases 获取后续安装包。\n\n安装 APK 可覆盖升级，保留设置。首次请手动安装此版本，以后可在设置中检查更新。平台网页未提供的列表和需要登录/验证的内容仍受平台限制。\n`);
+console.log(JSON.stringify({versionName,versionCode,tag,sha256,bytes:apk.length}));
